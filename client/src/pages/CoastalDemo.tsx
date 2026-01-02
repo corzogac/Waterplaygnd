@@ -19,6 +19,7 @@ export default function CoastalDemo() {
   const [isScanning, setIsScanning] = useState(false);
   const [result, setResult] = useState<"none" | "scanning" | "complete">("none");
   const [aiResponse, setAiResponse] = useState<string>("");
+  const [usedAI, setUsedAI] = useState(false);
   const [box, setBox] = useState({ x: 50, y: 50, w: 20, h: 20 });
   const [point, setPoint] = useState({ x: 50, y: 50 });
   const [mode, setMode] = useState<"box" | "point">("box");
@@ -28,16 +29,21 @@ export default function CoastalDemo() {
   const handleScan = async () => {
     setIsScanning(true);
     setResult("scanning");
+    setUsedAI(false);
 
     try {
       const region = mode === "box" ? box : undefined;
       const response = await analyzeRegion(COASTAL_IMAGE, prompt, region);
       setAiResponse(response);
+      setUsedAI(true);
       setResult("complete");
+      console.log("[CoastalDemo] ✓ Used real Gemini API");
     } catch (error) {
-      console.error("Analysis failed:", error);
+      console.error("[CoastalDemo] Analysis failed:", error);
+      console.log("[CoastalDemo] ✗ Falling back to mock data");
       // Fallback to mock response
       setAiResponse(getAIResponse());
+      setUsedAI(false);
       setResult("complete");
     } finally {
       setIsScanning(false);
@@ -183,9 +189,19 @@ export default function CoastalDemo() {
           </div>
 
           <div className="bg-background/50 p-4 border border-border text-xs font-mono text-muted-foreground">
-            <div className="flex items-center gap-2 mb-2 text-white">
-              <AlertTriangle className="w-4 h-4 text-yellow-500" />
-              <span>SYSTEM LOG</span>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2 text-white">
+                <AlertTriangle className="w-4 h-4 text-yellow-500" />
+                <span>SYSTEM LOG</span>
+              </div>
+              {result === "complete" && (
+                <div className={cn(
+                  "text-[9px] font-mono px-2 py-0.5 rounded",
+                  usedAI ? "bg-green-500/20 text-green-500" : "bg-yellow-500/20 text-yellow-500"
+                )}>
+                  {usedAI ? "✓ GEMINI" : "⚠ MOCK"}
+                </div>
+              )}
             </div>
             <div className="space-y-1">
               <div>&gt; Initializing CLIP encoder... OK</div>
@@ -194,7 +210,7 @@ export default function CoastalDemo() {
                 <>
                   <div className="text-primary">&gt; Prompt: "{prompt}"</div>
                   <div className="text-primary">&gt; Mode: {mode.toUpperCase()} SEGMENTATION</div>
-                  <div className="text-primary">&gt; {aiResponse || getAIResponse()}</div>
+                  <div className="text-primary break-words">&gt; {aiResponse}</div>
                   <div className="text-muted-foreground">&gt; Confidence: {(threshold[0] * 100).toFixed(1)}%</div>
                 </>
               )}
