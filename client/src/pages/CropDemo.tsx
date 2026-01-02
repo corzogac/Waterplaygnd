@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Satellite, Search, Leaf, Droplets } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { semanticSearch } from "@/lib/gemini";
 
 // Mock data for crop plots
 const PLOTS = Array.from({ length: 12 }).map((_, i) => ({
@@ -16,23 +17,27 @@ export default function CropDemo() {
   const [results, setResults] = useState<number[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  const handleSearch = () => {
+  const handleSearch = async () => {
     if (!query) return;
     setIsSearching(true);
-    
-    setTimeout(() => {
-      // Mock Semantic Search Logic
+
+    try {
+      const matches = await semanticSearch(query, PLOTS);
+      setResults(matches);
+    } catch (error) {
+      console.error("Search failed:", error);
+      // Fallback to mock search
       const q = query.toLowerCase();
-      const matches = PLOTS.filter(p => {
+      const mockMatches = PLOTS.filter(p => {
         if (q.includes("stress") || q.includes("drought") || q.includes("water")) return p.status === "stressed";
         if (q.includes("health") || q.includes("green")) return p.status === "healthy";
         if (q.includes("disease") || q.includes("yellow")) return p.status === "disease";
         return true;
       }).map(p => p.id);
-      
-      setResults(matches);
+      setResults(mockMatches);
+    } finally {
       setIsSearching(false);
-    }, 1000);
+    }
   };
 
   return (

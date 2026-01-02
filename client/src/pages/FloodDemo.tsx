@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
 import { Layers, AlertTriangle, CheckCircle, RefreshCw, Link as LinkIcon, Image as ImageIcon, Code, BookOpen, ExternalLink, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { analyzeImage } from "@/lib/gemini";
 
 const SAMPLE_IMAGES = [
   { id: 1, url: "/images/dry-street.jpg", label: "Urban Street" },
@@ -18,6 +19,7 @@ export default function FloodDemo() {
   const [analyzing, setAnalyzing] = useState(false);
   const [scores, setScores] = useState<{ label: string; score: number }[] | null>(null);
   const [activeTab, setActiveTab] = useState("playground");
+  const [usedAI, setUsedAI] = useState(false); // Track if real AI was used
 
   const handleCustomUrlSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,23 +29,39 @@ export default function FloodDemo() {
     }
   };
 
-  const handleAnalyze = () => {
+  const handleAnalyze = async () => {
     setAnalyzing(true);
     setScores(null);
-    
-    setTimeout(() => {
-      const isFlooded = selectedImage.label.toLowerCase().includes("flood") || (selectedImage.id === 99 && Math.random() > 0.5);
-      
+    setUsedAI(false);
+
+    try {
+      const labels = [
+        "flooded street",
+        "dry street",
+        "submerged vehicle",
+        "clear passage"
+      ];
+
+      const results = await analyzeImage(selectedImage.url, labels);
+      setScores(results.sort((a, b) => b.score - a.score));
+      setUsedAI(true); // Mark that real AI was used
+      console.log("[FloodDemo] ✓ Used real Gemini API");
+    } catch (error) {
+      console.error("Analysis failed:", error);
+      console.log("[FloodDemo] ✗ Fell back to mock data");
+      // Fallback to mock data on error
+      const isFlooded = selectedImage.label.toLowerCase().includes("flood");
       const mockScores = [
         { label: "flooded street", score: isFlooded ? 0.92 : 0.15 },
         { label: "dry street", score: isFlooded ? 0.08 : 0.85 },
         { label: "submerged vehicle", score: isFlooded ? 0.65 : 0.02 },
         { label: "clear passage", score: isFlooded ? 0.12 : 0.88 },
       ];
-      
       setScores(mockScores.sort((a, b) => b.score - a.score));
+      setUsedAI(false);
+    } finally {
       setAnalyzing(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -203,7 +221,15 @@ export default function FloodDemo() {
               {scores && (
                 <div className="flex-1 flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
                   <div className="h-px w-full bg-border"></div>
-                  <h3 className="text-sm font-mono text-white">CONFIDENCE SCORES</h3>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-mono text-white">CONFIDENCE SCORES</h3>
+                    <div className={cn(
+                      "text-[10px] font-mono px-2 py-0.5 rounded",
+                      usedAI ? "bg-green-500/20 text-green-500" : "bg-yellow-500/20 text-yellow-500"
+                    )}>
+                      {usedAI ? "✓ GEMINI API" : "⚠ MOCK DATA"}
+                    </div>
+                  </div>
                   
                   <div className="space-y-4">
                     {scores.map((item, index) => (

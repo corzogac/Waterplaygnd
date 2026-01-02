@@ -9,25 +9,39 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { analyzeRegion } from "@/lib/gemini";
+
+const COASTAL_IMAGE = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=2073&auto=format&fit=crop";
 
 export default function CoastalDemo() {
   const [prompt, setPrompt] = useState("sandy beach");
   const [threshold, setThreshold] = useState([0.6]);
   const [isScanning, setIsScanning] = useState(false);
   const [result, setResult] = useState<"none" | "scanning" | "complete">("none");
+  const [aiResponse, setAiResponse] = useState<string>("");
   const [box, setBox] = useState({ x: 50, y: 50, w: 20, h: 20 });
   const [point, setPoint] = useState({ x: 50, y: 50 });
   const [mode, setMode] = useState<"box" | "point">("box");
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
-  const handleScan = () => {
+  const handleScan = async () => {
     setIsScanning(true);
     setResult("scanning");
-    setTimeout(() => {
-      setIsScanning(false);
+
+    try {
+      const region = mode === "box" ? box : undefined;
+      const response = await analyzeRegion(COASTAL_IMAGE, prompt, region);
+      setAiResponse(response);
       setResult("complete");
-    }, 2000);
+    } catch (error) {
+      console.error("Analysis failed:", error);
+      // Fallback to mock response
+      setAiResponse(getAIResponse());
+      setResult("complete");
+    } finally {
+      setIsScanning(false);
+    }
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -180,7 +194,7 @@ export default function CoastalDemo() {
                 <>
                   <div className="text-primary">&gt; Prompt: "{prompt}"</div>
                   <div className="text-primary">&gt; Mode: {mode.toUpperCase()} SEGMENTATION</div>
-                  <div className="text-primary">&gt; {getAIResponse()}</div>
+                  <div className="text-primary">&gt; {aiResponse || getAIResponse()}</div>
                   <div className="text-muted-foreground">&gt; Confidence: {(threshold[0] * 100).toFixed(1)}%</div>
                 </>
               )}
