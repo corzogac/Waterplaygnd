@@ -1,0 +1,36 @@
+
+- [x] Upgrade project to full-stack (web-db-user)
+- [x] Install Google Generative AI SDK
+- [x] Create Gemini API helper in server/_core
+- [x] Add tRPC procedure for Gemini image analysis
+- [x] Update Coastal Erosion module to use real API
+- [x] Update Flood Scout module to use real API
+- [x] Update Membrane Detective module to use real API
+- [x] Update Crop Intelligence module to use real API
+- [x] Add Footer component with developer credits
+- [x] Create About page with detailed project information
+- [x] Add comprehensive disclaimer section to About page
+- [x] Add image attribution links (Unsplash collections) to About page
+- [x] Add disclaimer notice to Footer
+- [x] Fix nested anchor tag error in Footer component
+- [x] Reduce mobile header height and padding
+- [x] Remove decorative grid lines on mobile
+- [x] Optimize content area padding for full-screen use
+- [x] Ensure desktop layout remains functional
+- [x] Create PWA manifest.json
+- [x] Add service worker for offline support
+- [x] Generate app icons for PWA
+- [x] Implement swipe gestures for tab navigation
+- [x] Add collapsible sidebar toggle for desktop
+- [ ] Create export/download functionality for analysis results
+- [ ] Translate all demo modules to Spanish
+- [ ] Translate About page to Spanish
+- [x] Fix nested anchor tag error in Layout component
+- [x] Rebrand from IDWS 2025 Workshop to demonstration tool
+- [x] Update all references to workshop/conference
+- [x] Fix credits and footer layout
+- [ ] Verify PWA features work on published site
+- [x] Fix remaining nested anchor error in Footer
+- [x] Lighten background to whiter blue
+- [x] Add version timestamp to UI
+- [ ] Push all changes to GitHub

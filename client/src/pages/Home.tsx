@@ -3,6 +3,7 @@ import { Activity, ArrowRight, Layers, Map, Satellite, Terminal } from "lucide-r
 import { cn } from "@/lib/utils";
 
 export default function Home() {
+
   return (
     <div className="flex flex-col gap-12">
       {/* Hero Section */}
@@ -19,7 +20,7 @@ export default function Home() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
             </span>
-            SYSTEM ONLINE // IDWS 2025 WORKSHOP
+            SYSTEM ONLINE // DEMONSTRATION PLATFORM
           </div>
           
           <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight mb-6 text-white text-glow">
@@ -167,7 +168,7 @@ export default function Home() {
           <div className="flex flex-col gap-4 max-w-2xl">
             <h2 className="text-2xl font-display font-bold text-slate-900 dark:text-white">ABOUT THE PROJECT</h2>
             <p className="text-muted-foreground leading-relaxed">
-              This workshop platform was developed to demonstrate the practical application of foundation models in the water sector. 
+              This demonstration platform showcases the practical application of foundation models in the water sector. 
               It bridges the gap between academic research and operational utility management.
             </p>
             <div className="flex items-center gap-4 mt-2">

@@ -95,33 +95,33 @@
 }
 
 .dark {
-  /* Dark Mode - Deep Ocean */
-  --background: #0C4A6E; /* Sky 900 */
+  /* Dark Mode - Lighter Ocean Blue */
+  --background: #1E5A7E; /* Lighter blue */
   --foreground: #F0F9FF;
-  --card: #075985; /* Sky 800 */
+  --card: #2A6B94; /* Lighter card */
   --card-foreground: #F0F9FF;
-  --popover: #075985;
+  --popover: #2A6B94;
   --popover-foreground: #F0F9FF;
   --primary: #38BDF8; /* Sky 400 */
-  --primary-foreground: #0C4A6E;
-  --secondary: #0369A1; /* Sky 700 */
+  --primary-foreground: #1E5A7E;
+  --secondary: #3B82C8; /* Lighter secondary */
   --secondary-foreground: #F0F9FF;
-  --muted: #0369A1;
+  --muted: #3B82C8;
   --muted-foreground: #BAE6FD; /* Sky 200 */
-  --accent: #0369A1;
+  --accent: #3B82C8;
   --accent-foreground: #38BDF8;
   --destructive: #EF4444;
   --destructive-foreground: #FFFFFF;
-  --border: #0369A1;
-  --input: #0369A1;
+  --border: #3B82C8;
+  --input: #3B82C8;
   --ring: #38BDF8;
-  --sidebar: #0C4A6E;
+  --sidebar: #1E5A7E;
   --sidebar-foreground: #F0F9FF;
   --sidebar-primary: #38BDF8;
-  --sidebar-primary-foreground: #0C4A6E;
-  --sidebar-accent: #075985;
+  --sidebar-primary-foreground: #1E5A7E;
+  --sidebar-accent: #2A6B94;
   --sidebar-accent-foreground: #38BDF8;
-  --sidebar-border: #0369A1;
+  --sidebar-border: #3B82C8;
   --sidebar-ring: #38BDF8;
 }
 

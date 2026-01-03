@@ -19,7 +19,7 @@ export default function HomeES() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
             </span>
-            SISTEMA EN LÍNEA // TALLER IDWS 2025
+            SISTEMA EN LÍNEA // PLATAFORMA DE DEMOSTRACIÓN
           </div>
           
           <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight mb-6 text-white text-glow">
@@ -167,7 +167,7 @@ export default function HomeES() {
           <div className="flex flex-col gap-4 max-w-2xl">
             <h2 className="text-2xl font-display font-bold text-slate-900 dark:text-white">SOBRE EL PROYECTO</h2>
             <p className="text-muted-foreground leading-relaxed">
-              Esta plataforma de taller fue desarrollada para demostrar la aplicación práctica de modelos fundacionales en el sector del agua. 
+              Esta plataforma de demostración muestra la aplicación práctica de modelos fundacionales en el sector del agua. 
               Cierra la brecha entre la investigación académica y la gestión operativa de servicios públicos.
             </p>
             <div className="flex items-center gap-4 mt-2">

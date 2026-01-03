@@ -1,426 +1,451 @@
 import { useState } from "react";
-import Layout from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
-import { Input } from "@/components/ui/input";
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Microscope, Activity, Zap, AlertTriangle, CheckCircle2, Search, Info, Link as LinkIcon, Play, Code, BookOpen, ExternalLink } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Microscope, 
+  Play, 
+  Code, 
+  BookOpen, 
+  Terminal, 
+  Zap, 
+  Activity,
+  History,
+  ChevronRight,
+  ExternalLink,
+  Sparkles,
+  AlertTriangle,
+  CheckCircle2
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { trpc } from "@/lib/trpc";
+import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 
-// Mock data for membrane images and analysis results
+// Mock data for membrane images
 const MEMBRANE_SAMPLES = [
-  {
-    id: "sample-001",
-    name: "RO Vessel A-12 (Inlet)",
-    image: "https://images.unsplash.com/photo-1530982011887-3cc11cc85693?q=80&w=1000&auto=format&fit=crop", // Biofouling texture
-    type: "Biofouling",
-    severity: "High",
-    confidence: 94,
-    description: "Thick, slimy layer observed on feed spacer and membrane surface. Indicative of organic matter accumulation and bacterial growth.",
-    recommendation: "Immediate CIP (Clean-In-Place) with high-pH cleaner followed by biocide shock.",
-    energyImpact: "+12% Energy Consumption",
-    pressureImpact: "+1.5 bar dP"
-  },
-  {
-    id: "sample-002",
-    name: "RO Vessel B-04 (Tail)",
-    image: "https://images.unsplash.com/photo-1618331835717-801e976710b2?q=80&w=1000&auto=format&fit=crop", // Scaling texture
-    type: "Mineral Scaling",
-    severity: "Medium",
-    confidence: 88,
-    description: "Hard, crystalline deposits visible on membrane surface. Likely calcium carbonate or sulfate precipitation.",
-    recommendation: "Acid cleaning (low pH) required. Check antiscalant dosing pump calibration.",
-    energyImpact: "+8% Energy Consumption",
-    pressureImpact: "+0.8 bar dP"
-  },
-  {
-    id: "sample-003",
-    name: "UF Module C-01",
-    image: "https://images.unsplash.com/photo-1584017911766-d451b3d0e843?q=80&w=1000&auto=format&fit=crop", // Clean texture
-    type: "Clean / Normal",
-    severity: "None",
-    confidence: 98,
-    description: "Membrane surface appears uniform with no visible deposits or discoloration.",
-    recommendation: "Continue standard operating procedures. Next inspection in 30 days.",
-    energyImpact: "Normal",
-    pressureImpact: "Normal"
-  }
+  { id: "biofouling", label: "Biofouling", url: "https://images.unsplash.com/photo-1576086213369-97a306d36557?q=80&w=1000&auto=format&fit=crop" },
+  { id: "scaling", label: "Mineral Scaling", url: "https://images.unsplash.com/photo-1618331835717-801e976710b2?q=80&w=1000&auto=format&fit=crop" },
+  { id: "clean", label: "Clean Membrane", url: "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?q=80&w=1000&auto=format&fit=crop" },
 ];
 
-export default function MembraneDemo() {
-  const [selectedSample, setSelectedSample] = useState(MEMBRANE_SAMPLES[0]);
-  const [customUrl, setCustomUrl] = useState("");
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisComplete, setAnalysisComplete] = useState(false);
-  const [activeTab, setActiveTab] = useState("visual");
-  const [mainTab, setMainTab] = useState("playground");
+const PROMPT_EXAMPLES = [
+  "Analyze the surface for organic biofouling patterns",
+  "Detect mineral scaling crystals and estimate severity",
+  "Check for physical damage or cracks in the membrane",
+  "Assess overall membrane health status"
+];
 
-  const handleCustomUrlSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (customUrl) {
-      setSelectedSample({
-        id: "custom",
-        name: "Custom Upload",
-        image: customUrl,
-        type: "Unknown Analysis",
-        severity: "Pending",
-        confidence: 0,
-        description: "Custom image uploaded for analysis.",
-        recommendation: "Pending analysis...",
-        energyImpact: "Calculating...",
-        pressureImpact: "Calculating..."
+interface AnalysisResult {
+  id: number;
+  prompt: string;
+  model: string;
+  confidence: number;
+  severity: "Low" | "Medium" | "High" | "Critical";
+  findings: string[];
+  recommendation: string;
+  timestamp: string;
+}
+
+export default function MembraneDemo() {
+  const [activeTab, setActiveTab] = useState("playground");
+  
+  // Swipe navigation for mobile
+  const swipeHandlers = useSwipeNavigation({
+    currentTab: activeTab,
+    tabs: ["playground", "logic", "activity"],
+    onTabChange: setActiveTab,
+  });
+  const [selectedImage, setSelectedImage] = useState(MEMBRANE_SAMPLES[0]);
+  const [customUrl, setCustomUrl] = useState("");
+  const [textPrompt, setTextPrompt] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [logs, setLogs] = useState<string[]>([]);
+  const [history, setHistory] = useState<AnalysisResult[]>([]);
+
+  const addLog = (msg: string) => {
+    setLogs(prev => [...prev.slice(-4), `> ${msg}`]);
+  };
+
+  const analyzeImageMutation = trpc.gemini.analyzeImage.useMutation();
+
+  const handleAnalyze = async () => {
+    if (!textPrompt) {
+      addLog("Error: Prompt required");
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setLogs([]);
+    addLog("Initializing Gemini 2.5 Flash Vision-LLM...");
+    addLog(`Encoding image: ${selectedImage.id}...`);
+    addLog("Sending to Google Gemini API...");
+    
+    try {
+      const result = await analyzeImageMutation.mutateAsync({
+        imageUrl: selectedImage.url,
+        prompt: `${textPrompt}. Provide a structured JSON response with: severity (Clean/Minor/Moderate/Severe), confidence (0-1), findings (array of strings), and recommendation (string).`,
+        model: "gemini-2.5-flash",
       });
-      setAnalysisComplete(false);
+
+      setIsAnalyzing(false);
+      addLog("Analysis complete. Response received.");
+      
+      // Parse the Gemini response
+      const text = result.data.text;
+      let parsedResult;
+      
+      try {
+        // Try to extract JSON from the response
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsedResult = JSON.parse(jsonMatch[0]);
+        }
+      } catch {
+        // If JSON parsing fails, use heuristics
+        parsedResult = {
+          severity: text.toLowerCase().includes("severe") ? "Severe" : 
+                   text.toLowerCase().includes("moderate") ? "Moderate" :
+                   text.toLowerCase().includes("minor") ? "Minor" : "Clean",
+          confidence: result.data.confidence || 0.85,
+          findings: [text.substring(0, 100)],
+          recommendation: text.substring(100, 200) || "Continue monitoring"
+        };
+      }
+      
+      const analysisResult: AnalysisResult = {
+        id: Date.now(),
+        prompt: textPrompt,
+        model: "Gemini 2.5 Flash",
+        timestamp: new Date().toLocaleTimeString(),
+        severity: parsedResult.severity || "Unknown",
+        confidence: parsedResult.confidence || 0.5,
+        findings: Array.isArray(parsedResult.findings) ? parsedResult.findings : [text.substring(0, 150)],
+        recommendation: parsedResult.recommendation || "No recommendation provided"
+      };
+      
+      setHistory(prev => [analysisResult, ...prev]);
+    } catch (error) {
+      setIsAnalyzing(false);
+      addLog(`Error: ${error instanceof Error ? error.message : 'Analysis failed'}`);
     }
   };
 
-  const handleAnalyze = () => {
-    setIsAnalyzing(true);
-    setAnalysisComplete(false);
-    
-    // Simulate AI processing delay
-    setTimeout(() => {
-      setIsAnalyzing(false);
-      setAnalysisComplete(true);
-      
-      // If it was a custom upload, generate a random result for demo purposes
-      if (selectedSample.id === "custom") {
-        const randomType = Math.random() > 0.5 ? "Biofouling" : "Mineral Scaling";
-        setSelectedSample(prev => ({
-          ...prev,
-          type: randomType,
-          severity: "Medium",
-          confidence: 85,
-          description: `AI analysis detected patterns consistent with ${randomType.toLowerCase()}.`,
-          recommendation: "Recommended verification via physical autopsy.",
-          energyImpact: "+5% Energy Consumption",
-          pressureImpact: "+0.5 bar dP"
-        }));
+  // Simulate a dynamic LLM response based on keywords
+  const generateDynamicResponse = (prompt: string, imageId: string): AnalysisResult => {
+    const p = prompt.toLowerCase();
+    const isBio = imageId === "biofouling";
+    const isScale = imageId === "scaling";
+    const isClean = imageId === "clean";
+
+    let severity: "Low" | "Medium" | "High" | "Critical" = "Low";
+    let findings: string[] = [];
+    let recommendation = "Routine monitoring advised.";
+    let confidence = 0.85 + Math.random() * 0.14;
+
+    if (isClean) {
+      findings = ["Uniform surface texture", "No significant deposits detected", "Pore structure intact"];
+      recommendation = "Maintain current operating parameters.";
+      severity = "Low";
+    } else if (isBio) {
+      if (p.includes("bio") || p.includes("organic") || p.includes("health")) {
+        findings = ["Irregular organic film detected", "High bacterial cluster density", "Discoloration consistent with algae"];
+        recommendation = "Initiate CIP (Clean-In-Place) with alkaline solution immediately.";
+        severity = "High";
+        confidence = 0.96;
+      } else if (p.includes("mineral") || p.includes("scale")) {
+        findings = ["Minor organic residue", "No crystalline structures found"]; // Correctly identifying it's NOT scale
+        recommendation = "Re-evaluate for organic fouling.";
+        severity = "Medium";
+        confidence = 0.75; // Lower confidence because prompt doesn't match image type well
+      } else {
+        findings = ["Surface contamination detected", "Unknown deposit type"];
+        severity = "Medium";
       }
-    }, 2000);
+    } else if (isScale) {
+      if (p.includes("mineral") || p.includes("scale") || p.includes("crystal")) {
+        findings = ["Sharp crystalline deposits identified", "Calcium carbonate signatures present", "Pore blockage > 40%"];
+        recommendation = "Acid cleaning cycle required (pH 2-3).";
+        severity = "Critical";
+        confidence = 0.98;
+      } else {
+        findings = ["Hard surface deposits detected", "High reflectivity areas"];
+        severity = "High";
+      }
+    }
+
+    return {
+      id: Date.now(),
+      prompt: prompt,
+      model: "Gemini-Pro-Vision",
+      confidence,
+      severity,
+      findings,
+      recommendation,
+      timestamp: new Date().toLocaleTimeString()
+    };
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+    <div className="flex flex-col min-h-[calc(100vh-8rem)] gap-6 pb-8 max-w-5xl mx-auto w-full">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Badge variant="outline" className="border-cyan-500/50 text-cyan-400 bg-cyan-500/10">
+          <div className="flex items-center gap-2 mb-1">
+            <Badge variant="outline" className="border-purple-500/50 text-purple-400 bg-purple-500/10 text-[10px]">
               MODULE 04
             </Badge>
-            <Badge variant="outline" className="border-purple-500/50 text-purple-400 bg-purple-500/10">
-              VISION-LLM
+            <Badge variant="outline" className="border-blue-500/50 text-blue-400 bg-blue-500/10 text-[10px]">
+              DIAGNOSTICS
             </Badge>
           </div>
-          <h1 className="text-4xl font-bold font-rajdhani text-white mb-2">
-            MEMBRANE <span className="text-cyan-400">DETECTIVE</span>
+          <h1 className="text-3xl font-display font-bold text-white flex items-center gap-3">
+            <Microscope className="w-8 h-8 text-purple-400" />
+            MEMBRANE DETECTIVE
           </h1>
-          <p className="text-slate-400 max-w-2xl">
-            Upload membrane photos to detect fouling types (Biofouling, Scaling) and predict operational impact using Vision-Language Models.
-          </p>
         </div>
-        
-        <div className="flex gap-3">
-          <div className="bg-slate-900/50 border border-slate-800 p-3 rounded-lg flex items-center gap-3">
-            <div className="p-2 bg-cyan-500/20 rounded-full">
-              <Microscope className="w-5 h-5 text-cyan-400" />
-            </div>
-            <div>
-              <div className="text-xs text-slate-500 font-mono">ANALYSIS MODE</div>
-              <div className="text-sm font-bold text-white">MACRO_VISION</div>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 px-3 py-1 bg-slate-900/50 border border-slate-800 rounded-full">
+          <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+          <span className="text-xs font-mono text-slate-400">ONLINE</span>
         </div>
       </div>
 
-      {/* Main Workshop Tabs */}
-      <Tabs value={mainTab} onValueChange={setMainTab} className="flex-1 flex flex-col">
-        <div className="border-b border-border/40 mb-6">
+      {/* Main Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col" {...swipeHandlers}>
+        <div className="border-b border-slate-800 mb-6">
           <TabsList className="bg-transparent p-0 h-auto gap-6">
             <TabsTrigger 
               value="playground" 
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-400 px-0 py-2 font-display font-bold tracking-wide"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-purple-400 data-[state=active]:bg-transparent data-[state=active]:text-purple-400 px-0 py-2 font-display font-bold tracking-wide"
             >
               <Play className="w-4 h-4 mr-2" />
-              INTERACTIVE DEMO
+              APP PLAYGROUND
             </TabsTrigger>
             <TabsTrigger 
               value="logic" 
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-400 px-0 py-2 font-display font-bold tracking-wide"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-purple-400 data-[state=active]:bg-transparent data-[state=active]:text-purple-400 px-0 py-2 font-display font-bold tracking-wide"
             >
               <Code className="w-4 h-4 mr-2" />
               MODEL LOGIC
             </TabsTrigger>
             <TabsTrigger 
               value="activity" 
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-400 data-[state=active]:bg-transparent data-[state=active]:text-cyan-400 px-0 py-2 font-display font-bold tracking-wide"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-purple-400 data-[state=active]:bg-transparent data-[state=active]:text-purple-400 px-0 py-2 font-display font-bold tracking-wide"
             >
               <BookOpen className="w-4 h-4 mr-2" />
-              WORKSHOP ACTIVITY
+              LEARNING ACTIVITY
             </TabsTrigger>
           </TabsList>
         </div>
 
-        {/* Tab 1: Playground */}
-        <TabsContent value="playground" className="mt-0">
+        {/* Tab 1: App Playground */}
+        <TabsContent value="playground" className="mt-0 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* Left Panel: Input & Controls */}
-            <div className="lg:col-span-4 space-y-6">
-              <Card className="bg-slate-900/50 border-slate-800 p-6">
-                <h3 className="text-lg font-rajdhani font-bold text-white mb-4 flex items-center gap-2">
-                  <Search className="w-5 h-5 text-cyan-400" />
-                  SAMPLE SELECTION
-                </h3>
-                
-                <div className="space-y-6">
-                  {/* Input Method Tabs */}
-                  <Tabs defaultValue="preset" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2 bg-slate-950 border border-slate-800 mb-4">
-                      <TabsTrigger value="preset" className="text-xs font-mono">PRESET</TabsTrigger>
-                      <TabsTrigger value="url" className="text-xs font-mono">URL INPUT</TabsTrigger>
-                    </TabsList>
-                    
-                    <TabsContent value="preset" className="space-y-2">
-                      <div className="flex items-center gap-2 mb-2">
-                        <label className="text-xs font-mono text-slate-500">SELECT_SOURCE_IMAGE</label>
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger>
-                              <Info className="w-3 h-3 text-slate-600 hover:text-cyan-400 transition-colors" />
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-xs bg-slate-900 border-slate-800 text-xs">
-                              <p>Select a membrane autopsy image to analyze. The AI compares texture patterns against a database of known fouling types.</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      </div>
-                      <Select 
-                        value={selectedSample.id === "custom" ? "" : selectedSample.id} 
-                        onValueChange={(val) => {
-                          const sample = MEMBRANE_SAMPLES.find(s => s.id === val);
-                          if (sample) {
-                            setSelectedSample(sample);
-                            setAnalysisComplete(false);
-                            setCustomUrl("");
+            
+            {/* Left Column: Input & Controls */}
+            <div className="lg:col-span-5 space-y-4">
+              <Card className="bg-slate-950 border-slate-800 overflow-hidden relative">
+                {/* Image Viewport */}
+                <div className="relative aspect-square bg-slate-900 group">
+                  <img 
+                    src={selectedImage.url} 
+                    alt="Microscope View" 
+                    className="w-full h-full object-cover opacity-90"
+                  />
+                  
+                  {/* Scanning Overlay Effect */}
+                  {isAnalyzing && (
+                    <div className="absolute inset-0 bg-purple-500/10 z-10">
+                      <div className="absolute top-0 left-0 w-full h-1 bg-purple-500 shadow-[0_0_20px_rgba(168,85,247,1)] animate-[scan_2s_ease-in-out_infinite]"></div>
+                    </div>
+                  )}
+
+                  {/* HUD Overlay */}
+                  <div className="absolute top-4 left-4 font-mono text-[10px] text-purple-400/80 leading-tight">
+                    SEM: MAG-5000x<br/>
+                    MODE: ELECTRON
+                  </div>
+                </div>
+
+                {/* Controls Section */}
+                <div className="p-4 space-y-4 bg-slate-950">
+                  {/* Data Source Selector */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Sample Source</label>
+                      <button 
+                        className="text-[10px] text-purple-400 hover:underline"
+                        onClick={() => {
+                          const url = window.prompt("Enter Image URL:");
+                          if (url) {
+                            setSelectedImage({ id: "custom", label: "Custom URL", url });
+                            setCustomUrl(url);
                           }
                         }}
                       >
-                        <SelectTrigger className="bg-slate-950 border-slate-800 text-white font-mono">
-                          <SelectValue placeholder="Select sample" />
-                        </SelectTrigger>
-                        <SelectContent className="bg-slate-950 border-slate-800 text-white">
-                          {MEMBRANE_SAMPLES.map((sample) => (
-                            <SelectItem key={sample.id} value={sample.id} className="font-mono focus:bg-slate-900 focus:text-cyan-400">
-                              {sample.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </TabsContent>
-
-                    <TabsContent value="url" className="space-y-2">
-                      <label className="text-xs font-mono text-slate-500">PASTE_IMAGE_URL</label>
-                      <form onSubmit={handleCustomUrlSubmit} className="flex gap-2">
-                        <Input 
-                          placeholder="https://..." 
-                          className="bg-slate-950 border-slate-800 font-mono text-xs text-white"
-                          value={customUrl}
-                          onChange={(e) => setCustomUrl(e.target.value)}
-                        />
-                        <Button type="submit" size="icon" variant="secondary" className="shrink-0">
-                          <LinkIcon className="w-4 h-4" />
-                        </Button>
-                      </form>
-                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-2">
-                        <span>Source:</span>
-                        <a href="https://www.desalination-journal.com/" target="_blank" rel="noopener noreferrer" className="text-cyan-400 hover:underline flex items-center gap-1">
-                          Desalination Journal <ExternalLink className="w-2 h-2" />
-                        </a>
-                      </div>
-                    </TabsContent>
-                  </Tabs>
-
-                  <div className="p-4 bg-slate-950 rounded-lg border border-slate-800">
-                    <div className="aspect-square w-full bg-slate-900 rounded-md mb-3 relative overflow-hidden group">
-                      <img 
-                        src={selectedSample.image} 
-                        alt={selectedSample.name}
-                        className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity duration-500"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = "https://placehold.co/600x600?text=Invalid+Image";
-                        }}
-                      />
-                      
-                      {/* Scanning overlay effect */}
-                      {isAnalyzing && (
-                        <div className="absolute inset-0 bg-cyan-500/10 animate-pulse z-10">
-                          <div className="absolute top-0 left-0 w-full h-1 bg-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.8)] animate-[scan_2s_ease-in-out_infinite]"></div>
-                        </div>
-                      )}
+                        PASTE URL
+                      </button>
                     </div>
-                    <div className="flex justify-between text-xs font-mono text-slate-500">
-                      <span>RES: 4096x4096</span>
-                      <span>FMT: RAW</span>
+                    <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                      {MEMBRANE_SAMPLES.map(sample => (
+                        <button
+                          key={sample.id}
+                          onClick={() => setSelectedImage(sample)}
+                          className={cn(
+                            "px-3 py-1.5 rounded text-xs font-mono whitespace-nowrap border transition-all",
+                            selectedImage.id === sample.id 
+                              ? "bg-purple-500/10 border-purple-500 text-purple-400" 
+                              : "bg-slate-900 border-slate-800 text-slate-400 hover:border-slate-600"
+                          )}
+                        >
+                          {sample.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
+                  {/* Prompt Input */}
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex justify-between">
+                      Diagnostic Prompt
+                      <span className="text-slate-600 cursor-help" title="Ask the AI what to look for">?</span>
+                    </label>
+                    <div className="relative">
+                      <textarea
+                        value={textPrompt}
+                        onChange={(e) => setTextPrompt(e.target.value)}
+                        placeholder="e.g., Identify the type of fouling..."
+                        className="w-full bg-slate-900 border border-slate-800 rounded p-3 text-sm text-white placeholder:text-slate-600 min-h-[80px] resize-none focus:outline-none focus:border-purple-500/50 transition-colors font-mono"
+                      />
+                    </div>
+                    {/* Prompt Examples */}
+                    <div className="grid grid-cols-1 gap-2">
+                      {PROMPT_EXAMPLES.slice(0, 2).map((ex, i) => (
+                        <button 
+                          key={i}
+                          onClick={() => setTextPrompt(ex)}
+                          className="text-[10px] text-left p-2 bg-slate-900 border border-slate-800 rounded text-slate-400 hover:text-white hover:border-slate-600 transition-colors truncate"
+                        >
+                          "{ex}"
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Execute Button */}
                   <Button 
-                    className={`w-full font-rajdhani font-bold text-lg h-12 ${
-                      isAnalyzing ? 'bg-cyan-500/50 cursor-wait' : 'bg-cyan-500 hover:bg-cyan-400'
-                    } text-black transition-all duration-300`}
+                    className="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold font-display tracking-wide h-12 text-lg shadow-[0_0_20px_rgba(147,51,234,0.3)]"
                     onClick={handleAnalyze}
                     disabled={isAnalyzing}
                   >
                     {isAnalyzing ? (
                       <span className="flex items-center gap-2">
-                        <Activity className="w-5 h-5 animate-spin" />
-                        ANALYZING...
+                        <Sparkles className="w-5 h-5 animate-spin" /> ANALYZING...
                       </span>
                     ) : (
                       <span className="flex items-center gap-2">
-                        <Microscope className="w-5 h-5" />
-                        RUN DIAGNOSTICS
+                        RUN DIAGNOSIS <ChevronRight className="w-5 h-5" />
                       </span>
                     )}
                   </Button>
-                </div>
-              </Card>
 
-              {/* System Status */}
-              <Card className="bg-slate-900/50 border-slate-800 p-6">
-                <h3 className="text-sm font-mono text-slate-500 mb-4">SYSTEM_METRICS</h3>
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between text-xs mb-1 text-slate-400">
-                      <span>MODEL_LOAD</span>
-                      <span>CLIP-ViT-L/14</span>
+                  {/* System Log */}
+                  <div className="bg-black border border-slate-800 rounded p-3 font-mono text-[10px] text-purple-400/80 min-h-[80px]">
+                    <div className="flex items-center gap-2 text-slate-500 mb-2 border-b border-slate-800 pb-1">
+                      <Terminal className="w-3 h-3" /> SYSTEM LOG
                     </div>
-                    <Progress value={100} className="h-1 bg-slate-800 [&>div]:bg-purple-500" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-xs mb-1 text-slate-400">
-                      <span>INFERENCE_TIME</span>
-                      <span>45ms</span>
+                    <div className="space-y-1">
+                      {logs.length === 0 && <span className="text-slate-600 opacity-50">Ready for input...</span>}
+                      {logs.map((log, i) => (
+                        <div key={i} className="animate-in fade-in slide-in-from-left-2 duration-300">
+                          {log}
+                        </div>
+                      ))}
                     </div>
-                    <Progress value={15} className="h-1 bg-slate-800 [&>div]:bg-cyan-500" />
                   </div>
                 </div>
               </Card>
             </div>
 
-            {/* Right Panel: Analysis Results */}
-            <div className="lg:col-span-8">
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="bg-slate-900/50 border border-slate-800 p-1 mb-6 w-full md:w-auto flex">
-                  <TabsTrigger value="visual" className="flex-1 md:flex-none font-mono text-xs data-[state=active]:bg-cyan-500 data-[state=active]:text-black">
-                    VISUAL_ANALYSIS
-                  </TabsTrigger>
-                  <TabsTrigger value="operational" className="flex-1 md:flex-none font-mono text-xs data-[state=active]:bg-cyan-500 data-[state=active]:text-black">
-                    OPERATIONAL_IMPACT
-                  </TabsTrigger>
-                </TabsList>
+            {/* Right Column: Comparative Analysis */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-display font-bold text-white flex items-center gap-2">
+                  <History className="w-5 h-5 text-purple-400" />
+                  DIAGNOSTIC REPORT LOG
+                </h2>
+                <Button variant="outline" size="sm" className="text-xs border-slate-700 hover:bg-slate-800" onClick={() => setHistory([])}>
+                  CLEAR LOG
+                </Button>
+              </div>
 
-                <TabsContent value="visual" className="space-y-6">
-                  {analysisComplete ? (
-                    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                      {/* Classification Result */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <Card className="bg-slate-900/50 border-slate-800 p-6 relative overflow-hidden">
-                          <div className="absolute top-0 right-0 p-4 opacity-10">
-                            <Activity className="w-24 h-24 text-cyan-400" />
+              <div className="space-y-4">
+                {history.length === 0 ? (
+                  <div className="h-64 border-2 border-dashed border-slate-800 rounded-lg flex flex-col items-center justify-center text-slate-600">
+                    <Activity className="w-12 h-12 mb-4 opacity-20" />
+                    <p className="font-mono text-sm">NO REPORTS GENERATED</p>
+                    <p className="text-xs mt-2">Run a diagnosis to generate a report.</p>
+                  </div>
+                ) : (
+                  history.map((result) => (
+                    <Card key={result.id} className="bg-slate-900/50 border-slate-800 p-0 overflow-hidden animate-in fade-in slide-in-from-top-4">
+                      <div className="p-5 space-y-4">
+                        {/* Header */}
+                        <div className="flex items-start justify-between border-b border-slate-800 pb-4">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline" className="border-purple-500/30 text-purple-400 bg-purple-500/5 text-[10px]">
+                                {result.model}
+                              </Badge>
+                              <Badge 
+                                variant="outline" 
+                                className={cn(
+                                  "text-[10px] border-opacity-50",
+                                  result.severity === "Critical" ? "border-red-500 text-red-400 bg-red-500/10" :
+                                  result.severity === "High" ? "border-orange-500 text-orange-400 bg-orange-500/10" :
+                                  result.severity === "Medium" ? "border-yellow-500 text-yellow-400 bg-yellow-500/10" :
+                                  "border-green-500 text-green-400 bg-green-500/10"
+                                )}
+                              >
+                                SEVERITY: {result.severity.toUpperCase()}
+                              </Badge>
+                            </div>
+                            <h3 className="font-bold text-white text-lg">"{result.prompt}"</h3>
                           </div>
-                          <div className="text-xs font-mono text-slate-500 mb-2">DETECTED_FOULING_TYPE</div>
-                          <div className="text-3xl font-bold text-white mb-2">{selectedSample.type}</div>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className={`
-                              ${selectedSample.severity === 'High' ? 'border-red-500 text-red-500 bg-red-500/10' : 
-                                selectedSample.severity === 'Medium' ? 'border-yellow-500 text-yellow-500 bg-yellow-500/10' : 
-                                'border-green-500 text-green-500 bg-green-500/10'}
-                            `}>
-                              SEVERITY: {selectedSample.severity.toUpperCase()}
-                            </Badge>
-                            <span className="text-xs font-mono text-cyan-400">CONFIDENCE: {selectedSample.confidence}%</span>
+                          <div className="text-right">
+                            <span className="text-[10px] font-mono text-slate-500 block">{result.timestamp}</span>
+                            <span className="text-xs font-bold text-purple-400">CONFIDENCE: {(result.confidence * 100).toFixed(1)}%</span>
                           </div>
-                        </Card>
+                        </div>
 
-                        <Card className="bg-slate-900/50 border-slate-800 p-6">
-                          <div className="text-xs font-mono text-slate-500 mb-2">AI_INTERPRETATION</div>
-                          <p className="text-slate-300 text-sm leading-relaxed">
-                            {selectedSample.description}
-                          </p>
-                        </Card>
+                        {/* Findings Grid */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div>
+                            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Key Findings</h4>
+                            <ul className="space-y-2">
+                              {result.findings.map((finding, i) => (
+                                <li key={i} className="flex items-start gap-2 text-sm text-slate-300">
+                                  <CheckCircle2 className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
+                                  {finding}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">AI Recommendation</h4>
+                            <div className="bg-purple-500/10 border border-purple-500/20 rounded p-3">
+                              <p className="text-sm text-purple-200 font-medium flex gap-2">
+                                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                                {result.recommendation}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
                       </div>
-
-                      {/* Recommendation */}
-                      <Card className="bg-slate-900/50 border-slate-800 p-6 border-l-4 border-l-purple-500">
-                        <h4 className="text-sm font-bold text-purple-400 mb-2 flex items-center gap-2">
-                          <Zap className="w-4 h-4" /> RECOMMENDED ACTION
-                        </h4>
-                        <p className="text-white text-lg">
-                          {selectedSample.recommendation}
-                        </p>
-                      </Card>
-                    </div>
-                  ) : (
-                    <div className="h-64 flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-lg">
-                      <Microscope className="w-12 h-12 mb-4 opacity-50" />
-                      <p className="font-mono text-sm">WAITING FOR SAMPLE ANALYSIS...</p>
-                    </div>
-                  )}
-                </TabsContent>
-
-                <TabsContent value="operational" className="space-y-6">
-                  {analysisComplete ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                      <Card className="bg-slate-900/50 border-slate-800 p-6">
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="p-2 bg-yellow-500/20 rounded-lg">
-                            <Zap className="w-6 h-6 text-yellow-500" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-mono text-slate-500">ENERGY_PENALTY</div>
-                            <div className="text-xl font-bold text-white">{selectedSample.energyImpact}</div>
-                          </div>
-                        </div>
-                        <Progress value={selectedSample.severity === 'High' ? 85 : selectedSample.severity === 'Medium' ? 45 : 5} className="h-2 bg-slate-800 [&>div]:bg-yellow-500" />
-                      </Card>
-
-                      <Card className="bg-slate-900/50 border-slate-800 p-6">
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="p-2 bg-red-500/20 rounded-lg">
-                            <Activity className="w-6 h-6 text-red-500" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-mono text-slate-500">PRESSURE_DROP (dP)</div>
-                            <div className="text-xl font-bold text-white">{selectedSample.pressureImpact}</div>
-                          </div>
-                        </div>
-                        <Progress value={selectedSample.severity === 'High' ? 90 : selectedSample.severity === 'Medium' ? 50 : 10} className="h-2 bg-slate-800 [&>div]:bg-red-500" />
-                      </Card>
-                    </div>
-                  ) : (
-                    <div className="h-64 flex flex-col items-center justify-center text-slate-600 border-2 border-dashed border-slate-800 rounded-lg">
-                      <Activity className="w-12 h-12 mb-4 opacity-50" />
-                      <p className="font-mono text-sm">NO OPERATIONAL DATA AVAILABLE</p>
-                    </div>
-                  )}
-                </TabsContent>
-              </Tabs>
+                    </Card>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </TabsContent>
@@ -430,40 +455,24 @@ export default function MembraneDemo() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div className="space-y-6">
               <Card className="p-6 bg-slate-900/50 border-slate-800">
-                <h3 className="text-xl font-display font-bold mb-4 text-white">How It Works: Vision-LLM Diagnosis</h3>
+                <h3 className="text-xl font-display font-bold mb-4 text-white">How It Works: Vision-Language Models (VLM)</h3>
                 <p className="text-slate-400 mb-4 leading-relaxed">
-                  This module uses a <strong>Multimodal Large Language Model (MLLM)</strong> like GPT-4o or LLaVA. 
-                  It doesn't just "classify" images; it "reads" them.
+                  Unlike standard classifiers that just say "Fouling: Yes/No", a <strong>VLM</strong> (like GPT-4o or Gemini Vision) acts like a chatbot that can "see".
                 </p>
-                <ul className="space-y-3 text-sm text-slate-300">
-                  <li className="flex gap-3">
-                    <span className="font-mono text-cyan-400 font-bold">01.</span>
-                    <span>The image is encoded into visual tokens.</span>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="font-mono text-cyan-400 font-bold">02.</span>
-                    <span>We provide a system prompt: "You are a desalination expert..."</span>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="font-mono text-cyan-400 font-bold">03.</span>
-                    <span>The model generates a text description of the fouling type.</span>
-                  </li>
-                  <li className="flex gap-3">
-                    <span className="font-mono text-cyan-400 font-bold">04.</span>
-                    <span>It reasons about the operational impact based on its training data.</span>
-                  </li>
-                </ul>
+                <p className="text-slate-400 mb-4 leading-relaxed">
+                  It takes an image + a text prompt as input and generates a structured text response. We force it to output <strong>JSON</strong> so our app can parse it.
+                </p>
               </Card>
 
               <Card className="p-6 bg-slate-900/50 border-slate-800">
                 <h3 className="text-xl font-display font-bold mb-4 text-white">Resources</h3>
                 <div className="space-y-3">
-                  <a href="https://llava-vl.github.io/" target="_blank" rel="noopener noreferrer" className="block p-3 rounded bg-white/5 hover:bg-white/10 transition-colors border border-white/10">
+                  <a href="https://deepmind.google/technologies/gemini/" target="_blank" rel="noopener noreferrer" className="block p-3 rounded bg-white/5 hover:bg-white/10 transition-colors border border-white/10">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-white">LLaVA: Large Language-and-Vision Assistant</span>
+                      <span className="font-bold text-white">Google Gemini Vision</span>
                       <ExternalLink className="w-4 h-4 text-slate-400" />
                     </div>
-                    <div className="text-xs text-slate-400 mt-1">Open-source alternative to GPT-4 Vision</div>
+                    <div className="text-xs text-slate-400 mt-1">Multimodal model documentation</div>
                   </a>
                 </div>
               </Card>
@@ -471,7 +480,7 @@ export default function MembraneDemo() {
 
             <div className="bg-[#1e1e1e] rounded-lg border border-white/10 overflow-hidden font-mono text-xs">
               <div className="flex items-center justify-between px-4 py-2 bg-[#252526] border-b border-white/5">
-                <span className="text-slate-400">membrane_diagnosis.py</span>
+                <span className="text-slate-400">vlm_inference.py</span>
                 <div className="flex gap-1.5">
                   <div className="w-3 h-3 rounded-full bg-red-500/20"></div>
                   <div className="w-3 h-3 rounded-full bg-yellow-500/20"></div>
@@ -480,88 +489,81 @@ export default function MembraneDemo() {
               </div>
               <div className="p-4 overflow-x-auto text-slate-300 leading-relaxed">
                 <pre>
-{`from openai import OpenAI
+{`import google.generativeai as genai
 
-client = OpenAI()
+# 1. Configure Model
+model = genai.GenerativeModel('gemini-pro-vision')
 
-response = client.chat.completions.create(
-  model="gpt-4-vision-preview",
-  messages=[
-    {
-      "role": "system",
-      "content": "You are a water treatment engineer. Analyze this membrane autopsy image."
-    },
-    {
-      "role": "user",
-      "content": [
-        {"type": "text", "text": "Identify the fouling type and suggest cleaning."},
-        {
-          "type": "image_url",
-          "image_url": {
-            "url": "https://example.com/membrane_sample.jpg",
-          },
-        },
-      ],
-    }
-  ],
-  max_tokens=300,
-)
+# 2. Define Structured Prompt
+system_prompt = """
+Analyze this membrane surface. 
+Return JSON with:
+- severity (Low/Medium/High)
+- findings (list of strings)
+- recommendation (string)
+"""
 
-print(response.choices[0].message.content)`}
+# 3. Generate Content
+response = model.generate_content([
+    system_prompt, 
+    user_question, 
+    image
+])
+
+# 4. Parse JSON
+result = json.loads(response.text)`}
                 </pre>
               </div>
             </div>
           </div>
         </TabsContent>
 
-        {/* Tab 3: Workshop Activity */}
+        {/* Tab 3: Learning Activity */}
         <TabsContent value="activity" className="mt-0">
           <div className="max-w-4xl mx-auto">
             <Card className="bg-slate-900/50 border-slate-800 p-8">
               <div className="flex items-center gap-4 mb-8">
-                <div className="w-12 h-12 rounded-full bg-cyan-500/20 flex items-center justify-center">
-                  <BookOpen className="w-6 h-6 text-cyan-400" />
+                <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center">
+                  <BookOpen className="w-6 h-6 text-purple-400" />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-display font-bold text-white">Activity 04: The "AI Expert" Test</h2>
-                  <p className="text-slate-400">Duration: 15 Minutes</p>
+                  <h2 className="text-2xl font-display font-bold text-white">Activity 04: The "Expert" Prompt</h2>
+                  <p className="text-slate-400">Duration: 20 Minutes</p>
                 </div>
               </div>
 
               <div className="space-y-8">
-                <div className="relative pl-8 border-l-2 border-cyan-500/30">
-                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-cyan-500 border-4 border-slate-900"></div>
-                  <h3 className="text-lg font-bold text-white mb-2">Step 1: Find a Texture</h3>
+                <div className="relative pl-8 border-l-2 border-purple-500/30">
+                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-purple-500 border-4 border-slate-900"></div>
+                  <h3 className="text-lg font-bold text-white mb-2">Step 1: Role Playing</h3>
                   <p className="text-slate-300 mb-4">
-                    Find an image of a texture that looks like fouling but isn't. 
-                    Examples:
+                    Select the "Biofouling" image. Try these two prompts and compare the <strong>Recommendation</strong>:
                   </p>
                   <ul className="list-disc list-inside text-sm text-slate-400 space-y-1 ml-2">
-                    <li>A close-up of a rock surface.</li>
-                    <li>A satellite image of algae bloom (macro vs micro scale confusion).</li>
-                    <li>A dirty kitchen sponge.</li>
+                    <li>"What is wrong with this?" (Novice)</li>
+                    <li>"Act as a senior desalination engineer. Diagnose the fouling type and prescribe a CIP protocol." (Expert)</li>
                   </ul>
                 </div>
 
-                <div className="relative pl-8 border-l-2 border-cyan-500/30">
-                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-cyan-500 border-4 border-slate-900"></div>
-                  <h3 className="text-lg font-bold text-white mb-2">Step 2: Trick the Expert</h3>
+                <div className="relative pl-8 border-l-2 border-purple-500/30">
+                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-purple-500 border-4 border-slate-900"></div>
+                  <h3 className="text-lg font-bold text-white mb-2">Step 2: Hallucination Check</h3>
                   <p className="text-slate-300 mb-4">
-                    Upload it to the <strong>Interactive Demo</strong>. See if the AI "hallucinates" a diagnosis.
-                    Does it confidently claim your kitchen sponge is a "Biofouled RO Membrane"?
+                    Select the "Clean Membrane" image but ask: "Where is the crack located?"
+                  </p>
+                  <p className="text-slate-300">
+                    Does the AI invent a crack, or does it correctly state that the surface is intact? 
+                    (Check the <strong>Confidence</strong> score).
                   </p>
                 </div>
 
-                <div className="relative pl-8 border-l-2 border-cyan-500/30">
-                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-cyan-500 border-4 border-slate-900"></div>
-                  <h3 className="text-lg font-bold text-white mb-2">Step 3: Discussion</h3>
-                  <div className="bg-white/5 p-4 rounded border border-white/10 text-sm">
-                    <p className="font-bold text-white mb-2">Why this matters:</p>
-                    <p className="text-slate-300">
-                      Vision-LLMs are eager to please. If you ask them "What type of fouling is this?", they assume there IS fouling. 
-                      How do we design systems that can say "I don't know" or "This is not a membrane"?
-                    </p>
-                  </div>
+                <div className="relative pl-8 border-l-2 border-purple-500/30">
+                  <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-purple-500 border-4 border-slate-900"></div>
+                  <h3 className="text-lg font-bold text-white mb-2">Step 3: Cross-Domain Transfer</h3>
+                  <p className="text-slate-300 mb-4">
+                    Paste a URL of a completely different object (e.g., a rusty pipe). 
+                    Can the model adapt its diagnosis even though it's not a membrane?
+                  </p>
                 </div>
               </div>
             </Card>

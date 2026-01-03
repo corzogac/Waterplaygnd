@@ -13,9 +13,10 @@ import FloodDemo from "./pages/FloodDemo";
 import CropDemo from "./pages/CropDemo";
 import MembraneDemo from "./pages/MembraneDemo";
 import Resources from "./pages/Resources";
+import About from "./pages/About";
 import NotFound from "./pages/NotFound";
-
 function Router() {
+  // make sure to consider if you need authentication for certain routes
   return (
     <Layout>
       <Switch>
@@ -26,6 +27,7 @@ function Router() {
         <Route path="/demos/crops" component={CropDemo} />
         <Route path="/demos/membrane" component={MembraneDemo} />
         <Route path="/resources" component={Resources} />
+        <Route path="/about" component={About} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
