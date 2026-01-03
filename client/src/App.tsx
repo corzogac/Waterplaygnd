@@ -4,6 +4,7 @@ import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Layout from "./components/Layout";
+import SplashScreen from "./components/SplashScreen";
 
 // Pages
 import Home from "./pages/Home";
@@ -18,27 +19,41 @@ import NotFound from "./pages/NotFound";
 function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
-    <Layout>
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/es" component={HomeES} />
-        <Route path="/demos/coastal" component={CoastalDemo} />
-        <Route path="/demos/flood" component={FloodDemo} />
-        <Route path="/demos/crops" component={CropDemo} />
-        <Route path="/demos/membrane" component={MembraneDemo} />
-        <Route path="/resources" component={Resources} />
-        <Route path="/about" component={About} />
-        <Route component={NotFound} />
-      </Switch>
-    </Layout>
+    <Switch>
+      {/* Full-screen routes without sidebar */}
+      <Route path="/" component={Home} />
+      <Route path="/es" component={HomeES} />
+      
+      {/* Routes with sidebar layout */}
+      <Route path="/demos/coastal">
+        <Layout><CoastalDemo /></Layout>
+      </Route>
+      <Route path="/demos/flood">
+        <Layout><FloodDemo /></Layout>
+      </Route>
+      <Route path="/demos/crops">
+        <Layout><CropDemo /></Layout>
+      </Route>
+      <Route path="/demos/membrane">
+        <Layout><MembraneDemo /></Layout>
+      </Route>
+      <Route path="/resources">
+        <Layout><Resources /></Layout>
+      </Route>
+      <Route path="/about">
+        <Layout><About /></Layout>
+      </Route>
+      <Route component={NotFound} />
+    </Switch>
   );
 }
 
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
+          <SplashScreen />
           <Toaster />
           <Router />
         </TooltipProvider>

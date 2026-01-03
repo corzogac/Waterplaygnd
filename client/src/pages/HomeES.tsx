@@ -36,17 +36,17 @@ export default function HomeES() {
           
           <div className="flex flex-wrap gap-4">
             <Link href="/demos/coastal">
-              <button className="group relative px-6 py-3 bg-primary text-white font-bold font-display tracking-wide overflow-hidden rounded-sm shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all">
+              <div className="group relative px-6 py-3 bg-primary text-white font-bold font-display tracking-wide overflow-hidden rounded-sm shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all cursor-pointer">
                 <span className="relative z-10 flex items-center gap-2">
                   INICIAR DEMOS <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </span>
                 <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
-              </button>
+              </div>
             </Link>
             <Link href="/resources">
-              <button className="px-6 py-3 border border-primary/30 text-primary font-display tracking-wide hover:bg-primary/5 transition-colors rounded-sm bg-white/50 backdrop-blur-sm">
+              <div className="px-6 py-3 border border-primary/30 text-primary font-display tracking-wide hover:bg-primary/5 transition-colors rounded-sm bg-white/50 backdrop-blur-sm cursor-pointer">
                 ACCEDER A DOCUMENTACIÓN
-              </button>
+              </div>
             </Link>
           </div>
         </div>

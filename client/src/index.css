@@ -47,8 +47,8 @@
 }
 
 :root {
-  /* Blue Water Theme - Light Mode Default */
-  --background: #F0F9FF; /* Sky 50 */
+  /* Clean White Theme - Light Mode Default */
+  --background: #FFFFFF; /* Pure White */
   --foreground: #0F172A; /* Slate 900 */
   
   --card: #FFFFFF;
@@ -123,6 +123,16 @@
   --sidebar-accent-foreground: #38BDF8;
   --sidebar-border: #3B82C8;
   --sidebar-ring: #38BDF8;
+}
+
+@keyframes fadeOut {
+  0% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+.animate-fadeOut {
+  animation: fadeOut 2s ease-in-out forwards;
 }
 
 @layer base {

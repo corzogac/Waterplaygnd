@@ -33,4 +33,10 @@
 - [x] Fix remaining nested anchor error in Footer
 - [x] Lighten background to whiter blue
 - [x] Add version timestamp to UI
+- [x] Push all changes to GitHub
+- [x] Create splash screen on app load
+- [x] Make Mission Control (Home) full-screen without sidebar
+- [x] Change background theme to white
+- [x] Update mobile navigation for full-screen experience
+- [x] Fix remaining nested anchor errors
 - [ ] Push all changes to GitHub
