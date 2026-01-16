@@ -186,6 +186,30 @@ export default function CoastalDemo() {
               )}
             </div>
           </div>
+
+          <div className="bg-background/60 border border-border p-4 text-xs font-mono text-muted-foreground space-y-3">
+            <div className="text-white font-display text-sm">Coastal Erosion Playground</div>
+            <p>
+              A short, visual guide to how AI interprets coastal imagery. This is a perception
+              tool, not a physical model.
+            </p>
+            <div className="text-white font-display text-sm">Workflow</div>
+            <ol className="space-y-1 list-decimal list-inside">
+              <li>Select a region of interest.</li>
+              <li>Describe the concept (sand, water, vegetation).</li>
+              <li>Review the similarity overlay and confidence.</li>
+            </ol>
+            <div className="text-white font-display text-sm">Confidence</div>
+            <p>
+              Indicates semantic similarity between the region and your concept, not ground truth.
+            </p>
+            <div className="text-white font-display text-sm">Not Intended For</div>
+            <ul className="space-y-1 list-disc list-inside">
+              <li>Shoreline detection or erosion simulation.</li>
+              <li>Validated scientific measurement.</li>
+              <li>Coastal-specific model training.</li>
+            </ul>
+          </div>
         </div>
 
           {/* Viewport */}
